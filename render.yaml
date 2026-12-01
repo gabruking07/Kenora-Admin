@@ -2,7 +2,7 @@ services:
   - type: web
     name: kenoratech-admin-api
     runtime: node
-    buildCommand: npm install && npm run build --workspace server
+    buildCommand: npm install --include=dev && npm run build --workspace server
     startCommand: npm run start --workspace server
     healthCheckPath: /health
     envVars:
