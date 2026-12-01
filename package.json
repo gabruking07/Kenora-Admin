@@ -1,0 +1,22 @@
+{
+  "name": "kenoratech-admin-platform",
+  "private": true,
+  "workspaces": [
+    "client/website",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -k \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "npm --workspace server run dev",
+    "dev:client": "npm --workspace client/website run dev",
+    "build": "npm --workspace server run build && npm --workspace client/website run build",
+    "bootstrap:admin": "npm --workspace server run bootstrap:admin"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "argon2@0.44.0": true
+  }
+}

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+secret/**
+!secret/.gitkeep
+!secret/README.md
+!secret/.env.example
+*.log
+.DS_Store
+.vercel
+guide.txt
+*.tsbuildinfo
