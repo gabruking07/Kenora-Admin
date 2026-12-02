@@ -12,13 +12,13 @@ docs/                 Architecture, security, deployment and operations guides
 secret/               Ignored local environment files
 ```
 
-The separate Arrows project at `D:\Download\Arrow\Testing V2\arrows` contains its own `server/`. Both APIs use the MongoDB database named `arrows_prod`; the Admin API stores its own `admin_*` collections and sends game operations to Arrows through signed API requests. Keep the code repositories and service credentials separate.
+The separate Arrows project at `D:\Download\Arrow\Testing V2\arrows` contains its own `server/`. Both APIs connect to the same MongoDB deployment and database named `arrows_prod`; configure Admin's `MONGODB_URI` for the same cluster Arrows uses. Admin stores its own `admin_*` collections and sends game operations to Arrows through signed API requests. Keep the code repositories and API service credentials separate.
 
 ## Local development
 
 Requirements: Node.js 22+, npm, and a transaction-capable MongoDB replica set for Arrows economy operations.
 
-1. Copy `secret/.env.example` to `secret/admin.env` and replace sample secrets, including independent `SESSION_SECRET` and `ENCRYPTION_KEY` values.
+1. Copy `secret/.env.example` to `secret/admin.env`, set `MONGODB_URI` to the same `arrows_prod` MongoDB deployment as Arrows, and replace sample secrets, including independent `SESSION_SECRET` and `ENCRYPTION_KEY` values.
 2. Copy Arrows `server/.env.example` to `server/secret/arrows.env` in the separate Arrows project.
 3. Put the same `ARROWS_SERVICE_SECRET` in both services. Leave `ARROWS_API_URL` empty until the Arrows API is running.
 4. From this folder run `npm install` and `npm run dev`.
