@@ -5,7 +5,7 @@ KenoraTech Admin is an independent Apps & Games Control Center. It does not shar
 ## Layout
 
 ```text
-client/website/       React + TypeScript + Vite control center
+client/               React + TypeScript + Vite control center
 server/               Express + TypeScript + MongoDB central API
 shared/contracts/     Application integration contracts
 docs/                 Architecture, security, deployment and operations guides
@@ -33,7 +33,7 @@ Central web: `http://localhost:5173` · central API: `http://localhost:4000/heal
 npm install
 npm run build
 npm run start --workspace server
-npm run preview --workspace client/website
+npm run preview --workspace client
 ```
 
 See [deployment](docs/DEPLOYMENT.md) before configuring hosting or DNS. No service, domain, or DNS was purchased or changed here.

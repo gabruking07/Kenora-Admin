@@ -2,14 +2,14 @@
   "name": "kenoratech-admin-platform",
   "private": true,
   "workspaces": [
-    "client/website",
+    "client",
     "server"
   ],
   "scripts": {
     "dev": "concurrently -k \"npm:dev:server\" \"npm:dev:client\"",
     "dev:server": "npm --workspace server run dev",
-    "dev:client": "npm --workspace client/website run dev",
-    "build": "npm --workspace server run build && npm --workspace client/website run build",
+    "dev:client": "npm --workspace client run dev",
+    "build": "npm --workspace server run build && npm --workspace client run build",
     "bootstrap:admin": "npm --workspace server run bootstrap:admin"
   },
   "devDependencies": {
