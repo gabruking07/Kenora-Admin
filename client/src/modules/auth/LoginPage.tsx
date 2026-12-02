@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, Fingerprint, KeyRound, LockKeyhole, Shield, Sparkles } from 'lucide-react';
-import { ApiError } from '../../services/api';
+import { api, ApiError } from '../../services/api';
 import { Button, Field } from '../../components/common/Primitives';
 
 export function LoginPage({ onSignedIn }: { onSignedIn:()=>void }) {
