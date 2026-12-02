@@ -39,7 +39,7 @@ app.get('/health', (_req, res) => {
   res.status(connected ? 200 : 503).json({ status: connected ? 'ok' : 'degraded', service: 'kenoratech-admin-api', database: connected ? 'connected' : 'disconnected', timestamp: new Date().toISOString() });
 });
 app.use('/api/v1', rateLimit({ windowMs: 60_000, limit: 180, standardHeaders: true, legacyHeaders: false }));
-app.use('/api/v1/auth', rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: true, legacyHeaders: false }));
+app.use('/api/v1/auth/login', rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false, skipSuccessfulRequests: true }));
 app.use('/api/v1', authRouter);
 app.use('/api/v1/arrows/admin', arrowsProxyRouter);
 app.use('/api/v1', platformRouter);
