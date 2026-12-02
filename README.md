@@ -12,11 +12,11 @@ docs/                 Architecture, security, deployment and operations guides
 secret/               Ignored local environment files
 ```
 
-The separate Arrows project at `D:\Download\Arrow\Testing V2\arrows` contains its own `server/` and independent database. Do not copy or merge the projects.
+The separate Arrows project at `D:\Download\Arrow\Testing V2\arrows` contains its own `server/`. Both APIs use the MongoDB database named `arrows_prod`; the Admin API stores its own `admin_*` collections and sends game operations to Arrows through signed API requests. Keep the code repositories and service credentials separate.
 
 ## Local development
 
-Requirements: Node.js 20+, npm, and transaction-capable MongoDB replica sets for Arrows economy operations.
+Requirements: Node.js 22+, npm, and a transaction-capable MongoDB replica set for Arrows economy operations.
 
 1. Copy `secret/.env.example` to `secret/admin.env` and replace sample secrets, including independent `SESSION_SECRET` and `ENCRYPTION_KEY` values.
 2. Copy Arrows `server/.env.example` to `server/secret/arrows.env` in the separate Arrows project.
