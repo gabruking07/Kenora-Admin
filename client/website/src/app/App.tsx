@@ -10,6 +10,7 @@ import { ArrowsPage } from '../modules/arrows/ArrowsPage';
 import { AdministrationPage } from '../modules/administration/AdministrationPage';
 import { SystemPage } from '../modules/administration/SystemPage';
 import { SearchPage } from '../modules/dashboard/SearchPage';
+import { AccountTokenPage } from '../modules/auth/AccountTokenPage';
 
 type MeResponse = { data: { admin: { id: string; displayName: string; email: string; role: string; permissions: string[]; appScopes: string[]; mfaEnabled: boolean } } };
 
@@ -19,6 +20,9 @@ export default function App() {
   const me = useQuery({ queryKey: ['me'], queryFn: () => api<MeResponse>('/auth/me'), retry: false });
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('kt-theme', theme); }, [theme]);
   useEffect(() => { if (pathname === '/login') return; void me.refetch(); }, [pathname]);
+
+  if (pathname === '/invite') return <AccountTokenPage mode="invitation" />;
+  if (pathname === '/reset-password') return <AccountTokenPage mode="password_reset" />;
 
   if (pathname === '/login') {
     if (me.data?.data?.admin) return <Navigate to="/" replace />;
@@ -35,9 +39,9 @@ export default function App() {
       <Route path="/arrows/*" element={<ArrowsPage />} />
       <Route path="/analytics" element={<SystemPage page="analytics" />} />
       <Route path="/search" element={<SearchPage />} />
-      <Route path="/administrators" element={<AdministrationPage page="administrators" />} />
+      <Route path="/administrators" element={<AdministrationPage page="administrators" adminId={admin.id} isSuperAdmin={admin.role === 'super_admin'} />} />
       <Route path="/security" element={<SystemPage page="security" />} />
-      <Route path="/audit-logs" element={<AdministrationPage page="audit" />} />
+      <Route path="/audit-logs" element={<AdministrationPage page="audit" adminId={admin.id} isSuperAdmin={admin.role === 'super_admin'} />} />
       <Route path="/settings" element={<SystemPage page="settings" isSuperAdmin={admin.role === 'super_admin'} />} />
       <Route path="*" element={<SystemPage page="not-found" />} />
     </Routes>

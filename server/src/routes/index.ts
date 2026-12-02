@@ -1,8 +1,11 @@
 import { Router } from 'express';
+import { createHash, randomBytes } from 'node:crypto';
+import { z } from 'zod';
 import { Admin } from '../database/models/Admin.js';
+import { AdminAccountToken } from '../database/models/AdminAccountToken.js';
 import { Application } from '../database/models/Application.js';
 import { AuditLog } from '../database/models/AuditLog.js';
-import { requireAdmin, requireAppScope, requirePermission } from '../middleware/http.js';
+import { requireAdmin, requireAppScope, requirePermission, requireSuperAdmin } from '../middleware/http.js';
 import { callArrowsAdmin, type ArrowResource } from '../integrations/arrows/client.js';
 import { applicationsRouter } from '../modules/applications/routes.js';
 import { authRouter } from '../modules/auth/routes.js';
@@ -22,9 +25,114 @@ apiRouter.get('/overview', requireAdmin, requirePermission('applications.read'),
   res.json({ data: { applications: { total, active, development }, users: { value: null, availability: 'not_collected' }, revenue: { value: null, availability: 'not_connected' }, arrows: { status: arrows?.connectionStatus ?? 'unregistered' }, recentActivity: recent } });
 });
 
+apiRouter.get('/analytics/summary', requireAdmin, requirePermission('applications.read'), async (req, res) => {
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const start = new Date(today);
+  start.setUTCDate(start.getUTCDate() - 6);
+  const canReadAudit = req.admin!.role === 'super_admin' || req.admin!.permissions.includes('audit_logs.read');
+  const [registered, active, developing, todayEvents, weekEvents, dailyRows, recentActivity] = await Promise.all([
+    Application.countDocuments(),
+    Application.countDocuments({ status: 'active' }),
+    Application.countDocuments({ status: { $in: ['development', 'testing'] } }),
+    canReadAudit ? AuditLog.countDocuments({ createdAt: { $gte: today } }) : Promise.resolve(null),
+    canReadAudit ? AuditLog.countDocuments({ createdAt: { $gte: start } }) : Promise.resolve(null),
+    canReadAudit ? AuditLog.aggregate([
+      { $match: { createdAt: { $gte: start } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'UTC' } }, count: { $sum: 1 } } },
+      { $sort: { _id: 1 } },
+    ]) : Promise.resolve([]),
+    canReadAudit ? AuditLog.find({ createdAt: { $gte: start } }).sort({ createdAt: -1 }).limit(10).lean() : Promise.resolve([]),
+  ]);
+  const byDay = new Map<string, number>(dailyRows.map((row: { _id: string; count: number }) => [row._id, row.count] as [string, number]));
+  const activity = Array.from({ length: 7 }, (_, offset) => {
+    const date = new Date(start);
+    date.setUTCDate(date.getUTCDate() + offset);
+    const key = date.toISOString().slice(0, 10);
+    return { date: key, count: byDay.get(key) ?? 0 };
+  });
+  res.json({ data: {
+    applications: { registered, active, developing },
+    adminActivity: { available: canReadAudit, today: todayEvents, lastSevenDays: weekEvents, daily: activity, recent: recentActivity },
+  } });
+});
+
 apiRouter.get('/administrators', requireAdmin, requirePermission('administrators.manage'), async (_req, res) => {
   const items = await Admin.find().select('email displayName role permissions appScopes mfaEnabled active lastLoginAt createdAt').sort({ createdAt: -1 }).lean();
   res.json({ data: { items, total: items.length } });
+});
+
+const invitationSchema = z.object({
+  email: z.string().trim().email().max(255),
+  displayName: z.string().trim().min(2).max(100),
+  role: z.enum(['application_admin', 'game_manager', 'developer', 'finance_manager', 'support_manager', 'content_manager', 'read_only']),
+  appScopes: z.array(z.string().regex(/^[a-z0-9-]{2,64}$/)).max(20).default([]),
+}).strict();
+
+const rolePermissions = {
+  application_admin: ['applications.read', 'applications.manage', 'administrators.manage', 'audit_logs.read'],
+  game_manager: ['applications.read', 'arrows.overview.read', 'arrows.players.read', 'arrows.players.suspend', 'arrows.cosmetics.read', 'arrows.cosmetics.manage', 'arrows.redeem_codes.read', 'arrows.redeem_codes.create', 'arrows.config.read', 'arrows.config.manage'],
+  developer: ['applications.read', 'arrows.overview.read', 'arrows.players.read', 'arrows.cosmetics.read', 'arrows.redeem_codes.read', 'arrows.config.read'],
+  finance_manager: ['applications.read', 'arrows.overview.read', 'arrows.coins.read', 'arrows.coins.manage', 'arrows.purchases.read', 'audit_logs.read'],
+  support_manager: ['applications.read', 'arrows.overview.read', 'arrows.players.read', 'arrows.players.suspend', 'arrows.coins.read', 'arrows.purchases.read', 'audit_logs.read'],
+  content_manager: ['applications.read', 'arrows.overview.read', 'arrows.cosmetics.read', 'arrows.cosmetics.manage', 'arrows.redeem_codes.read', 'arrows.redeem_codes.create', 'arrows.config.read'],
+  read_only: ['applications.read', 'arrows.overview.read', 'arrows.players.read', 'arrows.cosmetics.read', 'arrows.redeem_codes.read', 'arrows.config.read', 'arrows.coins.read', 'arrows.purchases.read', 'audit_logs.read'],
+} as const;
+
+function hashAccountToken(token: string) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+apiRouter.post('/administrators/invitations', requireAdmin, requireSuperAdmin, async (req, res) => {
+  const parsed = invitationSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: parsed.error.issues.map((issue) => issue.message).join(' ') }, requestId: req.requestId });
+  const email = parsed.data.email.toLowerCase();
+  if (await Admin.exists({ email })) return res.status(409).json({ error: { code: 'ADMIN_EXISTS', message: 'An administrator already uses that email address.' }, requestId: req.requestId });
+  const knownApplications = new Set((await Application.find({ appId: { $in: parsed.data.appScopes } }).select('appId').lean()).map((item) => item.appId));
+  if (parsed.data.appScopes.some((scope) => !knownApplications.has(scope))) return res.status(400).json({ error: { code: 'APP_SCOPE_INVALID', message: 'Choose application scopes that exist in the registry.' }, requestId: req.requestId });
+
+  const now = new Date();
+  await AdminAccountToken.updateMany({ kind: 'invitation', email, usedAt: null, expiresAt: { $gt: now } }, { $set: { usedAt: now } });
+  const token = randomBytes(32).toString('base64url');
+  const expiresAt = new Date(now.getTime() + 24 * 60 * 60_000);
+  await AdminAccountToken.create({
+    kind: 'invitation', tokenHash: hashAccountToken(token), email, displayName: parsed.data.displayName,
+    role: parsed.data.role, permissions: [...rolePermissions[parsed.data.role]], appScopes: parsed.data.appScopes,
+    createdBy: req.admin!.id, expiresAt,
+  });
+  await AuditLog.create({ adminId: req.admin!.id, action: 'administrators.invitation.create', target: email, after: { role: parsed.data.role, appScopes: parsed.data.appScopes }, requestId: req.requestId });
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(201).json({ data: { token, expiresAt } });
+});
+
+apiRouter.post('/administrators/:id/password-reset', requireAdmin, requireSuperAdmin, async (req, res) => {
+  const admin = await Admin.findById(req.params.id).select('email active');
+  if (!admin || !admin.active) return res.status(404).json({ error: { code: 'ADMIN_NOT_FOUND', message: 'Active administrator was not found.' }, requestId: req.requestId });
+  const now = new Date();
+  await AdminAccountToken.updateMany({ kind: 'password_reset', email: admin.email, usedAt: null, expiresAt: { $gt: now } }, { $set: { usedAt: now } });
+  const token = randomBytes(32).toString('base64url');
+  const expiresAt = new Date(now.getTime() + 30 * 60_000);
+  await AdminAccountToken.create({ kind: 'password_reset', tokenHash: hashAccountToken(token), email: admin.email, createdBy: req.admin!.id, expiresAt });
+  await AuditLog.create({ adminId: req.admin!.id, action: 'administrators.password_reset.create', target: String(admin._id), requestId: req.requestId });
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(201).json({ data: { token, expiresAt } });
+});
+
+apiRouter.patch('/administrators/:id', requireAdmin, requireSuperAdmin, async (req, res) => {
+  const parsed = z.object({ active: z.boolean() }).strict().safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Choose whether this administrator account should be active.' }, requestId: req.requestId });
+  if (String(req.params.id) === req.admin!.id && !parsed.data.active) return res.status(409).json({ error: { code: 'SELF_DISABLE_BLOCKED', message: 'You cannot disable your own administrator account.' }, requestId: req.requestId });
+  const target = await Admin.findById(req.params.id);
+  if (!target) return res.status(404).json({ error: { code: 'ADMIN_NOT_FOUND', message: 'Administrator was not found.' }, requestId: req.requestId });
+  if (target.role === 'super_admin' && target.active && !parsed.data.active && await Admin.countDocuments({ role: 'super_admin', active: true }) <= 1) {
+    return res.status(409).json({ error: { code: 'LAST_SUPER_ADMIN', message: 'The last active Super Admin cannot be disabled.' }, requestId: req.requestId });
+  }
+  const before = target.active;
+  target.active = parsed.data.active;
+  target.sessionVersion = (target.sessionVersion || 0) + 1;
+  await target.save();
+  await AuditLog.create({ adminId: req.admin!.id, action: 'administrators.status.update', target: String(target._id), before: { active: before }, after: { active: target.active }, requestId: req.requestId });
+  res.json({ data: { active: target.active } });
 });
 
 apiRouter.get('/search', requireAdmin, requirePermission('applications.read'), async (req, res) => {
@@ -37,8 +145,6 @@ apiRouter.get('/search', requireAdmin, requirePermission('applications.read'), a
   ]);
   res.json({ data: { applications, audit } });
 });
-
-apiRouter.post('/administrators/invitations', requireAdmin, requirePermission('administrators.manage'), async (_req, res) => res.status(503).json({ error: { code: 'EMAIL_NOT_CONFIGURED', message: 'Administrator invitations require SMTP, which is not configured.' } }));
 
 apiRouter.get('/audit-logs', requireAdmin, requirePermission('audit_logs.read'), async (req, res) => {
   const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));

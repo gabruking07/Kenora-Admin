@@ -17,7 +17,7 @@ declare global {
 export async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   if (!req.session.adminId) return res.status(401).json({ error: { code: 'AUTH_REQUIRED', message: 'Sign in to continue.' }, requestId: req.requestId });
   const admin = await Admin.findById(req.session.adminId).lean();
-  if (!admin || !admin.active) {
+  if (!admin || !admin.active || req.session.adminSessionVersion !== (admin.sessionVersion ?? 0)) {
     req.session.destroy(() => undefined);
     return res.status(401).json({ error: { code: 'SESSION_INVALID', message: 'Your session has ended.' }, requestId: req.requestId });
   }

@@ -26,6 +26,8 @@ app.use(express.json({ limit: '256kb', strict: true }));
 app.use(originGuard);
 app.use('/api/v1/auth/login', rateLimit({ windowMs: 15 * 60_000, limit: 8, standardHeaders: true, legacyHeaders: false }));
 app.use('/api/v1/auth/mfa/verify', rateLimit({ windowMs: 5 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false }));
+app.use('/api/v1/auth/invitation/accept', rateLimit({ windowMs: 15 * 60_000, limit: 8, standardHeaders: true, legacyHeaders: false }));
+app.use('/api/v1/auth/password-reset/complete', rateLimit({ windowMs: 15 * 60_000, limit: 8, standardHeaders: true, legacyHeaders: false }));
 app.use(session({
   name: 'kt_admin.sid', secret: env.SESSION_SECRET,
   store: MongoStore.create({ mongoUrl: env.MONGODB_URI, collectionName: 'admin_sessions', ttl: env.SESSION_TTL_HOURS * 3600, autoRemove: 'native' }),
@@ -34,7 +36,7 @@ app.use(session({
 }));
 
 app.get('/health', (_req, res) => res.json({ status: 'ok', service: 'kenoratech-admin-api', database: 'connected', timestamp: new Date().toISOString() }));
-app.get('/api/v1/openapi.json', (_req, res) => res.json({ openapi: '3.1.0', info: { title: 'KenoraTech Admin API', version: '1.0.0' }, servers: [{ url: '/api/v1' }], paths: Object.fromEntries(['/auth/login','/auth/me','/auth/logout','/applications','/overview','/administrators','/audit-logs','/arrows/admin/{resource}'].map((path) => [path, {}])) }));
+app.get('/api/v1/openapi.json', (_req, res) => res.json({ openapi: '3.1.0', info: { title: 'KenoraTech Admin API', version: '1.0.0' }, servers: [{ url: '/api/v1' }], paths: Object.fromEntries(['/auth/login','/auth/me','/auth/logout','/auth/invitation/accept','/auth/password-reset/complete','/applications','/overview','/analytics/summary','/administrators','/administrators/invitations','/administrators/{id}','/administrators/{id}/password-reset','/audit-logs','/arrows/admin/{resource}'].map((path) => [path, {}])) }));
 app.use('/api/v1', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }));
 app.use('/api/v1', apiRouter);
 app.use((_req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'API route not found.' } }));

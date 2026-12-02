@@ -17,6 +17,7 @@ const AdminSchema = new Schema({
   lockedUntil: { type: Date, default: null },
   active: { type: Boolean, default: true },
   lastLoginAt: { type: Date, default: null },
+  sessionVersion: { type: Number, default: 0 },
 }, { timestamps: true, strict: 'throw' });
 
 export const Admin = mongoose.model('Admin', AdminSchema);
