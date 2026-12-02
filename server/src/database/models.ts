@@ -11,7 +11,6 @@ const AdminSchema = new Schema({
   mfaEnabled: { type: Boolean, default: false },
   mfaSecretEncrypted: { type: String, default: '', select: false },
   mfaPendingSecretEncrypted: { type: String, default: '', select: false },
-  lastLoginAt: Date,
 }, { timestamps: true, strict: 'throw', collection: 'admin_accounts' });
 AdminSchema.index({ active: 1, role: 1 });
 export const Admin = mongoose.models.Admin || mongoose.model('Admin', AdminSchema);
@@ -21,7 +20,6 @@ const AdminSessionSchema = new Schema({
   adminId: { type: Schema.Types.ObjectId, required: true, index: true },
   pendingMfa: { type: Boolean, default: false },
   expiresAt: { type: Date, required: true },
-  createdAt: { type: Date, default: Date.now },
 }, { versionKey: false, strict: 'throw', collection: 'admin_sessions' });
 AdminSessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 export const AdminSession = mongoose.models.AdminSession || mongoose.model('AdminSession', AdminSessionSchema);
@@ -42,21 +40,6 @@ const ApplicationSchema = new Schema({
   modules: { type: [String], default: [] },
 }, { timestamps: true, strict: 'throw', collection: 'admin_applications' });
 export const Application = mongoose.models.Application || mongoose.model('Application', ApplicationSchema);
-
-const AuditLogSchema = new Schema({
-  adminId: { type: String, required: true },
-  action: { type: String, required: true, maxlength: 120 },
-  target: { type: String, required: true, maxlength: 255 },
-  applicationId: { type: String, default: '' },
-  reason: { type: String, default: '', maxlength: 500 },
-  result: { type: String, enum: ['success', 'failure'], default: 'success' },
-  requestId: { type: String, default: '', maxlength: 100 },
-  createdAt: { type: Date, default: Date.now },
-}, { versionKey: false, strict: 'throw', collection: 'admin_audit_logs' });
-AuditLogSchema.index({ createdAt: -1 });
-AuditLogSchema.index({ action: 1, target: 1, createdAt: -1 });
-AuditLogSchema.index({ adminId: 1, createdAt: -1 });
-export const AuditLog = mongoose.models.AuditLog || mongoose.model('AuditLog', AuditLogSchema);
 
 const AccountTokenSchema = new Schema({
   tokenHash: { type: String, required: true, unique: true },

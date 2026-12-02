@@ -71,7 +71,6 @@ export interface SafeAdmin {
   appScopes: string[];
   mfaEnabled: boolean;
   active: boolean;
-  lastLoginAt?: Date;
   createdAt: Date;
 }
 
@@ -90,7 +89,7 @@ export function serializeAdmin(admin: any): SafeAdmin {
     id: String(admin._id), _id: String(admin._id), email: admin.email,
     displayName: admin.displayName, role: admin.role, permissions: admin.permissions ?? [],
     appScopes: admin.appScopes ?? [], mfaEnabled: Boolean(admin.mfaEnabled), active: Boolean(admin.active),
-    lastLoginAt: admin.lastLoginAt, createdAt: admin.createdAt,
+    createdAt: admin.createdAt,
   };
 }
 

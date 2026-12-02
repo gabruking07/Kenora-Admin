@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, AppWindow, Activity, Gamepad2, ShieldCheck, Users, CircleDollarSign, Compass, Clock3 } from 'lucide-react';
+import { ArrowUpRight, AppWindow, Activity, Gamepad2, Users, CircleDollarSign, Compass } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
 import { Badge, Card, EmptyState, ErrorState, LoadingState, Metric, PageHeader, ServiceState } from '../../components/common/Primitives';
 
-type ActivityItem = { action: string; target: string; adminId: string; createdAt: string; result: string };
-type Overview = { data: { applications: { total: number; active: number; development: number }; users: { value: number | null; availability: string }; revenue: { value: number | null; availability: string }; arrows: { status: string }; recentActivity: ActivityItem[] } };
+type Overview = { data: { applications: { total: number; active: number; development: number }; users: { value: number | null; availability: string }; revenue: { value: number | null; availability: string }; arrows: { status: string } } };
 type AppList = { data: { items: Array<{ appId: string; name: string; category: string; platforms: string[]; status: string; connectionStatus: string; packageName: string }> } };
 
 export function OverviewPage() {
@@ -29,7 +28,6 @@ export function OverviewPage() {
       </Card>
       <div className="stack-col">
         <Card><div className="section-heading"><div><div className="eyebrow">INTEGRATION</div><h2>Arrows backend</h2></div><Gamepad2 size={18} className="heading-icon" /></div><ServiceState title={data.arrows.status === 'connected' ? 'Connected' : 'Waiting for setup'} detail={data.arrows.status === 'connected' ? 'Signed service connection is responding.' : 'Set the Arrows API URL and shared server key to enable game management.'} configured={data.arrows.status === 'connected'} /><Link to="/arrows/overview" className="button button-secondary full-button">Open Arrows control <ArrowUpRight size={15} /></Link></Card>
-        <Card className="activity-panel"><div className="section-heading"><div><div className="eyebrow">SECURITY TRAIL</div><h2>Recent activity</h2></div><Clock3 size={17} className="heading-icon" /></div>{data.recentActivity.length ? <div className="activity-list">{data.recentActivity.slice(0,5).map((entry, index) => <div className="activity-row" key={`${entry.action}-${entry.createdAt}-${index}`}><span className="activity-dot"><ShieldCheck size={13} /></span><div><b>{entry.action.replaceAll('.',' · ')}</b><span>{entry.target}</span></div><time>{new Date(entry.createdAt).toLocaleDateString()}</time></div>)}</div> : <EmptyState title="No recent activity" detail="Administrative actions will appear here." />}</Card>
       </div>
     </div>
     <div className="availability-strip"><Activity size={16} /><span><b>Metrics with no source stay unavailable.</b> Player totals, revenue and historical analytics appear after verified integrations collect data.</span><Link to="/analytics">Analytics details <ArrowUpRight size={13} /></Link></div>

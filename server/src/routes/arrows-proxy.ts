@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { recordAudit } from '../audit.js';
 import { arrowsPermission, signedArrowsRequest } from '../integrations/arrows.js';
 import { requireAuth } from '../security.js';
 
@@ -15,7 +14,6 @@ arrowsProxyRouter.all('/*path', async (req, res) => {
   }
   try {
     const result = await signedArrowsRequest(req, route);
-    if (req.method !== 'GET') await recordAudit(req, `arrows.${route.split('?')[0]?.split('/').filter(Boolean).join('.')}.${req.method.toLowerCase()}`, route.split('?')[0] || 'arrows', { applicationId: 'arrows', result: result.status < 400 ? 'success' : 'failure' });
     res.status(result.status).json(result.payload);
   } catch (error) {
     const failure = error as Error & { status?: number; code?: string };

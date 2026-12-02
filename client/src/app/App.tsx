@@ -39,9 +39,8 @@ export default function App() {
       <Route path="/arrows/*" element={<ArrowsPage />} />
       <Route path="/analytics" element={<SystemPage page="analytics" />} />
       <Route path="/search" element={<SearchPage />} />
-      <Route path="/administrators" element={<AdministrationPage page="administrators" adminId={admin.id} isSuperAdmin={admin.role === 'super_admin'} />} />
+      <Route path="/administrators" element={<AdministrationPage adminId={admin.id} isSuperAdmin={admin.role === 'super_admin'} />} />
       <Route path="/security" element={<SystemPage page="security" />} />
-      <Route path="/audit-logs" element={<AdministrationPage page="audit" adminId={admin.id} isSuperAdmin={admin.role === 'super_admin'} />} />
       <Route path="/settings" element={<SystemPage page="settings" isSuperAdmin={admin.role === 'super_admin'} />} />
       <Route path="*" element={<SystemPage page="not-found" />} />
     </Routes>
